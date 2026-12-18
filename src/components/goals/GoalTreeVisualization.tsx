@@ -206,6 +206,8 @@ export default function GoalTreeVisualization({
     updatePositions()
     const observer = new ResizeObserver(updatePositions)
     observer.observe(containerRef.current)
+    // Expanding tasks changes card heights and the rows below them.
+    containerRef.current.querySelectorAll('[data-goal-id]').forEach(card => observer.observe(card))
 
     return () => observer.disconnect()
   }, [buckets, unparentedGoals])

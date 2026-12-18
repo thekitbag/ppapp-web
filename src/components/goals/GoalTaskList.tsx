@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Calendar, Flag, Target, Edit, Plus } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronRight, Flag, Target, Edit, Plus } from 'lucide-react'
 import { listTasks, createTask } from '../../api/tasks'
 import { listProjects } from '../../api/projects'
 import { linkTasksToGoal } from '../../api/goals'
@@ -125,9 +125,11 @@ function TaskRow({ task, project, onClick }: { task: Task; project?: any; onClic
 
 export default function GoalTaskList({ goalId, onTaskClick }: GoalTaskListProps) {
   const qc = useQueryClient()
+  const taskListId = useId()
+  const [isExpanded, setIsExpanded] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
 
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: [qk.tasks.all, { goal_id: goalId }],
     queryFn: () => listTasks({ goal_id: goalId }),
     enabled: !!goalId
@@ -135,7 +137,8 @@ export default function GoalTaskList({ goalId, onTaskClick }: GoalTaskListProps)
 
   const { data: projects = [] } = useQuery({
     queryKey: qk.projects.all,
-    queryFn: listProjects
+    queryFn: listProjects,
+    enabled: isExpanded
   })
 
   const projectsById = useMemo(() => {
@@ -288,79 +291,70 @@ export default function GoalTaskList({ goalId, onTaskClick }: GoalTaskListProps)
     return (a.sort_order || 0) - (b.sort_order || 0)
   })
 
-  if (isLoading) {
-    return (
-      <div className="mt-3 space-y-2">
-        <div className="h-16 bg-gray-100 rounded-lg animate-pulse" />
-        <div className="h-16 bg-gray-100 rounded-lg animate-pulse" />
-      </div>
-    )
-  }
-
-  if (sortedTasks.length === 0) {
-    return (
-      <div className="mt-3 space-y-3">
-        <div className="p-4 text-center text-gray-500 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
-          <Target size={20} className="mx-auto mb-2 text-gray-400" />
-          <p className="text-sm">No tasks yet — add one to drive this goal forward.</p>
-        </div>
-
-        {/* Quick Add Form */}
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <input
-            type="text"
-            value={newTaskTitle}
-            onChange={(e) => setNewTaskTitle(e.target.value)}
-            onKeyPress={handleKeyPress}
-            placeholder="Add task"
-            className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            disabled={createAndLinkTaskMutation.isPending}
-          />
-          <button
-            type="submit"
-            disabled={!newTaskTitle.trim() || createAndLinkTaskMutation.isPending}
-            className="inline-flex items-center justify-center w-8 h-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Plus size={16} />
-          </button>
-        </form>
-      </div>
-    )
-  }
-
   return (
-    <div className="mt-3 space-y-2">
-      {sortedTasks.map(task => {
-        const project = task.project_id ? projectsById[task.project_id] : undefined
-        return (
-          <TaskRow
-            key={task.id}
-            task={task}
-            project={project}
-            onClick={() => onTaskClick(task)}
-          />
-        )
-      })}
+    <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={() => setIsExpanded(expanded => !expanded)}
+        aria-expanded={isExpanded}
+        aria-controls={taskListId}
+        className="inline-flex items-center gap-1.5 rounded px-1 py-1 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      >
+        {isExpanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+        {isLoading ? 'Loading tasks…' : isError ? 'Tasks unavailable' : `${tasks.length} task${tasks.length === 1 ? '' : 's'}`}
+      </button>
 
-      {/* Quick Add Form */}
-      <form onSubmit={handleSubmit} className="flex gap-2 mt-3">
-        <input
-          type="text"
-          value={newTaskTitle}
-          onChange={(e) => setNewTaskTitle(e.target.value)}
-          onKeyPress={handleKeyPress}
-          placeholder="Add task"
-          className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          disabled={createAndLinkTaskMutation.isPending}
-        />
-        <button
-          type="submit"
-          disabled={!newTaskTitle.trim() || createAndLinkTaskMutation.isPending}
-          className="inline-flex items-center justify-center w-8 h-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <Plus size={16} />
-        </button>
-      </form>
+      <div id={taskListId} hidden={!isExpanded}>
+        {isExpanded && (
+          <div className="mt-3 space-y-2">
+            {isLoading ? (
+              <>
+                <div className="h-16 bg-gray-100 rounded-lg animate-pulse" />
+                <div className="h-16 bg-gray-100 rounded-lg animate-pulse" />
+              </>
+            ) : isError ? (
+              <p className="text-sm text-gray-500">Could not load tasks. Please try again later.</p>
+            ) : (
+              <>
+                {sortedTasks.length === 0 ? (
+                  <div className="p-4 text-center text-gray-500 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
+                    <Target size={20} className="mx-auto mb-2 text-gray-400" />
+                    <p className="text-sm">No tasks yet — add one to drive this goal forward.</p>
+                  </div>
+                ) : sortedTasks.map(task => (
+                  <TaskRow
+                    key={task.id}
+                    task={task}
+                    project={task.project_id ? projectsById[task.project_id] : undefined}
+                    onClick={() => onTaskClick(task)}
+                  />
+                ))}
+
+                {/* Quick Add Form */}
+                <form onSubmit={handleSubmit} className="flex gap-2 mt-3">
+                  <input
+                    type="text"
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    onKeyPress={handleKeyPress}
+                    placeholder="Add task"
+                    className="flex-1 px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    disabled={createAndLinkTaskMutation.isPending}
+                  />
+                  <button
+                    type="submit"
+                    disabled={!newTaskTitle.trim() || createAndLinkTaskMutation.isPending}
+                    className="inline-flex items-center justify-center w-8 h-8 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="Add task"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
