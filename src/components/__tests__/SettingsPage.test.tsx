@@ -3,8 +3,10 @@ import { render, screen, waitFor } from '../../test/utils'
 import userEvent from '@testing-library/user-event'
 import SettingsPage from '../SettingsPage'
 import { createToken, listTokens, revokeToken } from '../../api/tokens'
+import { listConnectedApps } from '../../api/oauth'
 
 vi.mock('../../api/tokens', () => ({ listTokens: vi.fn(), createToken: vi.fn(), revokeToken: vi.fn() }))
+vi.mock('../../api/oauth', () => ({ listConnectedApps: vi.fn(), disconnectApp: vi.fn() }))
 const metadata = { id:'token-1', name:'Claude', prefix:'et_pat_a', scopes:['read'], created_at:'2026-11-11T12:00:00Z', last_used_at:null, revoked_at:null }
 
 beforeEach(() => {
@@ -12,6 +14,7 @@ beforeEach(() => {
   vi.mocked(listTokens).mockResolvedValue([])
   vi.mocked(createToken).mockResolvedValue({ ...metadata, token:'et_pat_PRIVATE_ONCE' })
   vi.mocked(revokeToken).mockResolvedValue(undefined)
+  vi.mocked(listConnectedApps).mockResolvedValue([])
 })
 
 describe('Token settings', () => {

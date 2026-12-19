@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createToken, listTokens, revokeToken, type Token } from '../api/tokens'
+import ConnectedApps from './ConnectedApps'
 
 export default function SettingsPage() {
   const [tokens, setTokens] = useState<Token[]>([])
@@ -80,5 +81,6 @@ export default function SettingsPage() {
           {!token.revoked_at && <button className="underline" disabled={busy} onClick={() => revoke(token.id)}>Revoke {token.name}</button>}
         </li>)}</ul>}
     </div>
+    <ConnectedApps />
   </section>
 }
